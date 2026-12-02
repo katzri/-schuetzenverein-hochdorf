@@ -204,12 +204,12 @@ export function waiterView(root, me) {
   function orderCard(o) {
     const ready = Object.values(o.parts).some(p => p.status === 'fertig');
     const untouched = Object.values(o.parts).every(p => p.status === 'neu');
-    return `<div class="my ${ready ? 'ready' : ''}">
+    return `<div class="my ${ready ? 'ready' : ''}" data-key="${o.id}">
       <div class="top"><span>${o.name ? '🛍️ ' : ''}${esc(labelOf(o))} · Nr. ${o.nr}${o.name && o.paid ? ' <span class="paid">✓ bezahlt</span>' : ''}</span>
         <span class="muted">${timeOf(o.createdAt)}</span></div>
       <div class="muted">${o.items.filter(i => i.qty > 0).map(i => esc(itemText(i))).join(', ')}</div>
       ${o.note ? `<div class="mnote">⚠ ${esc(o.note)}</div>` : ''}
-      <div class="chips">${Object.entries(o.parts).filter(([, p]) => p.status !== 'abgeholt').map(([s, p]) => `<span class="chip st-${p.status}">${STATIONS[s]}: ${STATUS[p.status]}${p.status === 'fertig' ? ` <button data-pick="${o.id}|${s}">abgeholt</button>` : ''}</span>`).join('')}
+      <div class="chips">${Object.entries(o.parts).filter(([, p]) => p.status !== 'abgeholt').map(([s, p]) => `<span class="chip st-${p.status}" data-key="${o.id}|${s}">${STATIONS[s]}: ${STATUS[p.status]}${p.status === 'fertig' ? ` <button data-pick="${o.id}|${s}">abgeholt</button>` : ''}</span>`).join('')}
         ${untouched ? `<button class="chip-btn" data-cancel="${o.id}">Stornieren</button>` : ''}</div>
     </div>`;
   }

@@ -9,25 +9,41 @@ export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // Schreibt HTML nur, wenn es sich geändert hat. Sonst baut jede Live-Nachricht alle Knöpfe neu auf – und ein
 // Mausklick, der gerade läuft (gedrückt, noch nicht losgelassen), geht verloren. Nur für Bereiche verwenden,
 // die ausschließlich hierüber gefüllt werden.
+// Elemente mit data-key (Bestellkarten, Knöpfe) werden beim Neuzeichnen verglichen: Was dabei verrutscht oder
+// neu an eine Stelle gerückt ist, ist für einen Moment nicht antippbar (siehe Tipp-Schutz unten).
 const drawn = new WeakMap();
 export function setHtml(el, html) {
   if (drawn.get(el) === html) return false;
+  const before = new Map();
+  el.querySelectorAll('[data-key]').forEach(x => before.set(x.dataset.key, x.getBoundingClientRect()));
   drawn.set(el, html);
   el.innerHTML = html;
+  if (before.size) {
+    const t = String(Date.now());
+    el.querySelectorAll('[data-key]').forEach(x => {
+      const a = before.get(x.dataset.key), b = x.getBoundingClientRect();
+      if (!a || Math.abs(a.top - b.top) > 3 || Math.abs(a.left - b.left) > 3) x.dataset.movedAt = t;
+    });
+  }
   return true;
 }
 // Tipp-Schutz: Kommt genau während eines Tipps ein neuer Stand an (z. B. die Theke meldet „fertig“ und die
 // Liste der Bedienung springt um), liegt beim Loslassen ein ANDERER Knopf unter dem Finger – Handys lösen dann
 // diesen fremden Knopf aus. Ein Tipp zählt deshalb nur, wenn er auf demselben Knopf endet, auf dem er begann.
+// Zweiter Fall: doppelt getippt (oder das Tablet meldet einen Tipp doppelt). Der erste Tipp nimmt die Karte weg,
+// die nächste rückt nach – und der zweite Tipp träfe sie. Was gerade verrutscht ist, zählt deshalb kurz nicht.
+const MOVED_MS = 600;
 let pressed = null;
 document.addEventListener('pointerdown', e => { pressed = e.target.closest?.('button') || null; }, true);
 document.addEventListener('click', e => {
   const b = e.target.closest?.('button') || null;
-  if (e.detail === 0 || b === pressed) return; // Tastatur oder normaler Tipp
+  const m = e.target.closest?.('[data-moved-at]');
+  const jumped = Boolean(b && m && Date.now() - Number(m.dataset.movedAt) < MOVED_MS);
+  if (e.detail === 0 || (b === pressed && !jumped)) return; // Tastatur oder normaler Tipp
   e.preventDefault();
   e.stopImmediatePropagation();
   pressed = null;
-  if (b) toast('Die Anzeige hat sich gerade geändert – bitte nochmal tippen', { kind: 'warn' });
+  if (b) toast('Die Anzeige hat sich gerade verschoben – bitte nochmal tippen', { kind: 'warn' });
 }, true);
 export const eur = c => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 export const parseEur = s => {

@@ -66,7 +66,7 @@ export const stationView = st => root => {
     // aufgebaut, und ein Klick mit der Maus genau in diesem Moment ginge verloren.
     setHtml(el('s-queue'), queue.map((o, idx) => {
       const s = o.parts[st].status;
-      return `<div class="card ${s} ${flash.has(o.id) ? 'flash' : ''}">
+      return `<div class="card ${s} ${flash.has(o.id) ? 'flash' : ''}" data-key="${o.id}">
         <div class="ch"><div><div class="pos">#${idx + 1} · Nr. ${o.nr}${o.name ? ' · Abholung' : ''}</div>
           <div class="tblname ${o.name ? 'pickup' : ''}">${o.name ? `🛍️ ${esc(o.name)}` : esc(labelOf(o))}</div></div>
           <div class="time" data-since="${o.createdAt}"></div></div>
@@ -76,7 +76,7 @@ export const stationView = st => root => {
       </div>`;
     }).join('') || '<div class="k-empty">Keine offenen Bestellungen 👍</div>');
 
-    setHtml(el('s-ready'), ready.map(o => `<div class="r"><span><b>${o.name ? '🛍️ ' : ''}${esc(labelOf(o))}</b> · Nr. ${o.nr}</span>
+    setHtml(el('s-ready'), ready.map(o => `<div class="r" data-key="${o.id}"><span><b>${o.name ? '🛍️ ' : ''}${esc(labelOf(o))}</b> · Nr. ${o.nr}</span>
       <button data-status="${o.id}|abgeholt|fertig">Abgeholt</button></div>`).join('') || '<div class="muted">–</div>');
 
     tick();
