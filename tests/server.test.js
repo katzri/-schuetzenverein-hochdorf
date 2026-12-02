@@ -141,6 +141,28 @@ test('Rechte: Küche nur Küche, Bedienung storniert nichts Begonnenes, Kasse be
   assert.ok(t.state.orders[0].cancelled);
 });
 
+test('Bedienung meldet „abgeholt“ nur, was Küche/Theke fertig gemeldet hat – mit Rückgängig', () => {
+  const t = setup();
+  const THEKE = { role: 'theke', device: 'Theke' };
+  const { order: o } = order(t, { cid: cid(11), table: 3, items: [{ pid: pid(t.state, 'Portion Pommes frites'), qty: 1 }, { pid: pid(t.state, 'Spezi 0,5 l'), qty: 1 }] });
+  const st = s => t.state.orders.find(x => x.id === o.id).parts[s].status;
+  t.cmd.setStatus(THEKE, o.id, { station: 'theke', status: 'fertig' });
+  // Verrutschter oder veralteter Tipp: Die Küche ist noch nicht fertig – die Bestellung bleibt in der Küche
+  assert.throws(() => t.cmd.setStatus(WAITER, o.id, { station: 'kueche', status: 'abgeholt' }), e => e.status === 409);
+  t.cmd.setStatus(KITCHEN, o.id, { station: 'kueche', status: 'arbeit' });
+  assert.throws(() => t.cmd.setStatus(WAITER, o.id, { station: 'kueche', status: 'abgeholt' }), e => e.status === 409);
+  assert.equal(st('kueche'), 'arbeit');
+  assert.throws(() => t.cmd.setStatus(WAITER, o.id, { station: 'kueche', status: 'fertig' }), e => e.status === 409, 'Bedienung meldet nichts fertig');
+  assert.throws(() => t.cmd.setStatus(WAITER, o.id, { station: 'kueche', status: 'neu' }), e => e.status === 403);
+  // Getränke abholen, versehentlich → rückgängig, dann richtig
+  t.cmd.setStatus(WAITER, o.id, { station: 'theke', status: 'abgeholt' });
+  t.cmd.setStatus(WAITER, o.id, { station: 'theke', status: 'abgeholt' }); // doppelt gesendet: kein Fehler
+  t.cmd.setStatus(WAITER, o.id, { station: 'theke', status: 'fertig' });
+  assert.equal(st('theke'), 'fertig');
+  t.cmd.setStatus(WAITER, o.id, { station: 'theke', status: 'abgeholt' });
+  assert.equal(st('theke'), 'abgeholt');
+});
+
 test('Verkaufsauswertung: Tisch, Abholung (sofort bezahlt), Kasse und Storno', () => {
   const t = setup();
   const p = name => pid(t.state, name);

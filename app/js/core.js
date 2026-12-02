@@ -16,6 +16,19 @@ export function setHtml(el, html) {
   el.innerHTML = html;
   return true;
 }
+// Tipp-Schutz: Kommt genau während eines Tipps ein neuer Stand an (z. B. die Theke meldet „fertig“ und die
+// Liste der Bedienung springt um), liegt beim Loslassen ein ANDERER Knopf unter dem Finger – Handys lösen dann
+// diesen fremden Knopf aus. Ein Tipp zählt deshalb nur, wenn er auf demselben Knopf endet, auf dem er begann.
+let pressed = null;
+document.addEventListener('pointerdown', e => { pressed = e.target.closest?.('button') || null; }, true);
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('button') || null;
+  if (e.detail === 0 || b === pressed) return; // Tastatur oder normaler Tipp
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  pressed = null;
+  if (b) toast('Die Anzeige hat sich gerade geändert – bitte nochmal tippen', { kind: 'warn' });
+}, true);
 export const eur = c => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 export const parseEur = s => {
   const t = String(s).trim().replace(/\s|€/g, '').replace(',', '.');

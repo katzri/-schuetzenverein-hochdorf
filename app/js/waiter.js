@@ -307,7 +307,16 @@ export function waiterView(root, me) {
     else if (d.note) noteLine(Number(d.note));
     else if (d.pick) {
       const [id, s] = d.pick.split('|');
-      try { await api('POST', `/api/orders/${id}/status`, { station: s, status: 'abgeholt' }); } catch (err) { toast(err.message, { kind: 'error' }); }
+      const o = st.orders.find(x => x.id === id);
+      const mark = status => api('POST', `/api/orders/${id}/status`, { station: s, status });
+      try {
+        await mark('abgeholt');
+        // Mit Tisch und Nummer bestätigen – ein Fehltipp fällt so sofort auf und lässt sich zurücknehmen
+        if (o) {
+          toast(`${labelOf(o)} · Nr. ${o.nr}: ${STATIONS[s]} abgeholt`, { action: 'Rückgängig', ms: 6000,
+            onAction: () => mark('fertig').catch(err => toast(err.message, { kind: 'error' })) });
+        }
+      } catch (err) { toast(err.message, { kind: 'error' }); }
     } else if (d.cancel) cancel(d.cancel);
     else if (b.id === 'w-send') send();
   });

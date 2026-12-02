@@ -94,10 +94,17 @@ function createCommands({ journal, state, can }) {
     if (o.cancelled) fail(409, 'Diese Bestellung wurde storniert');
     const { station, status } = b;
     if (!STATIONS.includes(station) || !o.parts[station] || !STATUSES.includes(status)) fail(400, 'Ungültiger Status');
-    if (!can(actor, `status.${station}`) && !(status === 'abgeholt' && can(actor, 'order.pickup'))) {
-      fail(403, 'Dafür hat diese Arbeitsgruppe keine Berechtigung');
+    const now = o.parts[station].status;
+    if (!can(actor, `status.${station}`)) {
+      // Die Bedienung darf nur „abgeholt“ melden – und das nur, wenn Küche/Theke wirklich „fertig“ gemeldet hat.
+      // Ein veralteter oder verrutschter Tipp kann so keine Bestellung aus der laufenden Zubereitung nehmen.
+      // „fertig“ geht nur als „Rückgängig“ direkt nach einem versehentlichen „abgeholt“.
+      if (!can(actor, 'order.pickup') || !['abgeholt', 'fertig'].includes(status)) fail(403, 'Dafür hat diese Arbeitsgruppe keine Berechtigung');
+      if (now !== status && now !== (status === 'abgeholt' ? 'fertig' : 'abgeholt')) {
+        fail(409, `Nr. ${o.nr}: ${station === 'kueche' ? 'Küche' : 'Theke'} hat das noch nicht als fertig gemeldet`);
+      }
     }
-    if (o.parts[station].status !== status) commit([{ type: 'order.status', data: { id, station, status } }], actor);
+    if (now !== status) commit([{ type: 'order.status', data: { id, station, status } }], actor);
     return { order: o };
   }
 
