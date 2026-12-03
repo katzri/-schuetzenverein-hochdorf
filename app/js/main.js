@@ -39,8 +39,11 @@ function show(key) {
   current?.destroy?.();
   unsubscribe?.();
   header(session.get(), key);
-  const main = $('#view');
-  main.innerHTML = '';
+  // Jede Ansicht bekommt einen frischen, leeren Bereich. Früher blieb die Knopf-Steuerung der vorigen Ansicht
+  // daran hängen: Nach einem Blick in die Küchen-Ansicht buchte „Fertig“ in der Theken-Ansicht die Küche mit –
+  // das Essen verschwand aus der Küche. cloneNode übernimmt keine Ereignis-Empfänger.
+  const old = $('#view'), main = old.cloneNode(false);
+  old.replaceWith(main);
   current = VIEWS[key](main, session.get());
   unsubscribe = live.subscribe(st => current.render(st));
   current.render(live.state);
